@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Escáner de respuestas</title>
 <meta name="claude:search" content="Herramienta para maestros tipo Plickers: cada alumno tiene una tarjeta impresa con un código, la levanta girada según su respuesta A, B, C o D, y el celular la escanea con la cámara. Las respuestas se guardan por alumno y se exportan a Excel con calificaciones.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Escáner">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -31,13 +37,15 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
 header{background:var(--g);color:#fff}
 header .in{max-width:1100px;margin:0 auto;padding:18px 16px 0}
 header h1{font-size:clamp(28px,5vw,40px)}
+.top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#bInstall{background:var(--lime);color:var(--g);border:0}
 header p{margin:6px 0 14px;color:var(--lime);font-size:15px}
 nav{display:flex;gap:4px;overflow-x:auto}
 nav button{flex:none;background:transparent;border:0;border-radius:10px 10px 0 0;color:#fff;opacity:.8}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
 </style>
 <header><div class="in">
-<h1>Escáner de respuestas</h1>
+<div class="top"><h1>Escáner de respuestas</h1><button id="bInstall" hidden>Instalar app</button></div>
 <p id="sub">Tarjetas impresas + cámara del celular → Excel</p>
 <nav role="tablist">
 <button data-t="grupo" aria-selected="true">1. Grupo</button>
@@ -101,7 +109,30 @@ th{font-weight:600;color:var(--mut)}
 .q b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:20px;text-align:center}
 .abcd{display:flex;gap:4px}.abcd button{width:44px;padding:0}
 .abcd button.on{background:var(--g);color:#fff;border-color:var(--g)}
-@media(max-width:560px){.q{grid-template-columns:36px minmax(0,1fr)}.abcd{grid-column:2}}
+.q .txt{display:grid;gap:6px}.q .ops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.q .ops input,.cand .ops input{font-size:15px;padding:8px 10px}
+@media(max-width:560px){.q{grid-template-columns:36px minmax(0,1fr)}.abcd{grid-column:2}.q .ops{grid-template-columns:minmax(0,1fr)}}
+details.ai{margin:14px 0;border:2px solid var(--g);border-radius:14px;background:var(--card)}
+details.ai>summary{cursor:pointer;padding:14px 16px;font-weight:700;font-family:"Inter Tight",Inter,sans-serif;font-size:19px;color:light-dark(var(--g),var(--lime))}
+.aiin{padding:0 16px 16px}
+.frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.frm label,.blk{display:grid;gap:4px;font-size:14px;color:var(--mut);margin-top:8px}
+.frm input,.frm select,.blk input{width:100%;color:var(--ink)}
+details.cfg{margin-top:16px;border-top:1px solid var(--line);padding-top:6px}
+details.cfg>summary{cursor:pointer;padding:8px 0;font-weight:600}
+#cands{display:grid;gap:10px;margin-top:12px}
+.cand{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.cand.off{opacity:.55}
+.cand .hd{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.cand .hd label{display:flex;gap:8px;align-items:center;font-weight:600}
+.cand .hd input[type=checkbox]{width:22px;height:22px}
+.cand textarea{min-height:60px;width:100%}
+.cand .ops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cand .op{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:center}
+.cand .op button{padding:0}.cand .op button.on{background:var(--ok);border-color:var(--ok);color:#fff}
+@media(max-width:560px){.cand .ops{grid-template-columns:minmax(0,1fr)}}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes sp{to{transform:rotate(1turn)}}
 </style>
 <section data-p="examen">
 <h2>Examen y clave de respuestas</h2>
@@ -109,14 +140,46 @@ th{font-weight:600;color:var(--mut)}
 <input id="iTitle" placeholder="Nombre del examen" style="flex:1 1 240px">
 <label class="row">Preguntas <input id="iN" type="number" min="1" max="100" value="10" style="width:90px"></label>
 </div>
-<p class="hint">Marca la respuesta correcta de cada pregunta. El texto de la pregunta es opcional: se muestra al escanear.</p>
+<details class="ai" id="aiBox">
+<summary>Generar preguntas con IA</summary>
+<div class="aiin">
+<p class="hint">Escribe el tema y la IA propone preguntas de opción múltiple. Tú eliges cuáles usar y puedes editarlas antes de agregarlas. Necesita internet; lo demás de la app funciona sin conexión.</p>
+<div class="frm">
+<label>Tema<input id="aTema" placeholder="Ej. Revolución Mexicana: causas y personajes"></label>
+<label>Nivel<select id="aNivel"><option>Primaria</option><option>Secundaria</option><option selected>Preparatoria</option><option>Universidad</option></select></label>
+<label>Dificultad<select id="aDif"><option>Fácil</option><option selected>Media</option><option>Difícil</option></select></label>
+<label>Cuántas<input id="aCant" type="number" min="1" max="20" value="8"></label>
+</div>
+<label class="blk">Instrucciones extra (opcional)<input id="aExtra" placeholder="Ej. enfocarse en fechas; evitar preguntas de memoria"></label>
+<div class="row" style="margin-top:10px"><button class="pri" id="bGen">Generar preguntas</button><span id="aMsg" class="hint"></span></div>
+<div id="cands"></div>
+<div class="row" id="candBar" hidden style="margin-top:10px">
+<button class="pri" id="bAddSel">Agregar seleccionadas al examen</button>
+<label class="row hint"><input type="checkbox" id="cReplace"> Reemplazar las preguntas actuales</label>
+</div>
+<details class="cfg" id="cfgBox">
+<summary>Configurar IA (llave de API)</summary>
+<p class="hint"><b>Gemini</b> tiene plan gratuito: crea tu llave en aistudio.google.com → “Get API key”. <b>DeepSeek</b> es de pago pero barato: platform.deepseek.com. La llave se guarda solo en este dispositivo.</p>
+<div class="frm">
+<label>Proveedor<select id="pProv"><option value="gemini">Google Gemini (gratis)</option><option value="deepseek">DeepSeek</option></select></label>
+<label>Llave de API<input id="pKey" type="password" autocomplete="off" placeholder="Pega tu llave aquí"></label>
+<label>Modelo<select id="pModel"><option value="">Pulsa “Probar llave”</option></select></label>
+</div>
+<div class="row" style="margin-top:10px"><button id="bTest">Probar llave y cargar modelos</button><button id="bSaveCfg" class="pri">Guardar</button><span id="pMsg" class="hint"></span></div>
+</details>
+</div>
+</details>
+<p class="hint">Marca la respuesta correcta de cada pregunta. El texto y las opciones son opcionales: se muestran al escanear para proyectarlos al grupo.</p>
 <div class="qs" id="qs"></div>
 </section>
 
 <style>
 .scanbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
 .qnav{display:flex;gap:6px;align-items:center}.qnav strong{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:24px;min-width:110px;text-align:center}
-#qText{font-size:18px;margin:0 0 10px;min-height:1.5em}
+#qText{font-size:18px;margin:0 0 8px;min-height:1.5em;font-weight:600}
+.qops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:0 0 12px;font-size:16px}
+.qops:empty{display:none}.qops b{color:light-dark(var(--g),var(--lime));margin-right:6px}
+@media(max-width:560px){.qops{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
 .stage canvas{width:100%;height:100%;object-fit:contain;display:block}
 .stage .ph{position:absolute;color:#cfd8d5;text-align:center;padding:16px}
@@ -134,6 +197,7 @@ th{font-weight:600;color:var(--mut)}
 <div class="count" id="cnt">0 / 0</div>
 </div>
 <p id="qText"></p>
+<div id="qOps" class="qops"></div>
 <div class="stage"><canvas id="cv"></canvas><div class="ph" id="ph">Pulsa <b>Iniciar cámara</b> y apunta al grupo.<br>También puedes tomar una foto.</div></div>
 <div class="row" style="margin-top:10px">
 <button class="pri" id="bCam">Iniciar cámara</button>
@@ -1397,8 +1461,9 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='escaner-respuestas-v1';
 const L=['A','B','C','D'];
-let S={students:[],title:'',keys:Array(10).fill(''),texts:Array(10).fill(''),resp:{},q:0,extra:0};
+let S={students:[],title:'',keys:Array(10).fill(''),texts:Array(10).fill(''),opts:[],resp:{},q:0,extra:0};
 try{const r=JSON.parse(localStorage.getItem(KEY));if(r)S=Object.assign(S,r)}catch(e){}
+if(!Array.isArray(S.opts))S.opts=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- pestañas ---------- */
@@ -1445,13 +1510,89 @@ $('#bPrint').onclick=()=>{drawCards();window.print()};
 $('#bExtra').onclick=()=>{S.extra+=5;save();drawCards()};
 
 /* ---------- examen ---------- */
-function fit(){const n=Math.max(1,Math.min(100,+$('#iN').value||1));while(S.keys.length<n){S.keys.push('');S.texts.push('')}S.keys.length=n;S.texts.length=n;if(S.q>=n)S.q=n-1;}
+function setN(n){n=Math.max(1,Math.min(100,n||1));while(S.keys.length<n){S.keys.push('');S.texts.push('')}S.keys.length=n;S.texts.length=n;
+ S.opts.length=n;for(let i=0;i<n;i++)if(!Array.isArray(S.opts[i]))S.opts[i]=['','','',''];if(S.q>=n)S.q=n-1;}
+function fit(){setN(+$('#iN').value||S.keys.length)}
 function renderExam(){$('#iTitle').value=S.title;$('#iN').value=S.keys.length;
- $('#qs').innerHTML=S.keys.map((k,i)=>`<div class="q"><b>${i+1}</b><input data-i="${i}" placeholder="Texto de la pregunta (opcional)" value="${esc(S.texts[i])}"><div class="abcd">${L.map(l=>`<button data-i="${i}" data-l="${l}" class="${k===l?'on':''}" aria-label="Pregunta ${i+1} respuesta ${l}">${l}</button>`).join('')}</div></div>`).join('');}
+ $('#qs').innerHTML=S.keys.map((k,i)=>`<div class="q"><b>${i+1}</b><div class="txt"><input data-i="${i}" data-f="t" placeholder="Texto de la pregunta (opcional)" value="${esc(S.texts[i])}"><div class="ops">${L.map((l,j)=>`<input data-i="${i}" data-f="o" data-j="${j}" placeholder="Opción ${l}" value="${esc(S.opts[i][j])}">`).join('')}</div></div><div class="abcd">${L.map(l=>`<button data-i="${i}" data-l="${l}" class="${k===l?'on':''}" aria-label="Pregunta ${i+1} respuesta ${l}">${l}</button>`).join('')}</div></div>`).join('');}
 $('#iTitle').oninput=e=>{S.title=e.target.value;save();renderList()};
 $('#iN').onchange=()=>{fit();save();renderExam()};
 $('#qs').addEventListener('click',e=>{const b=e.target.closest('button[data-l]');if(!b)return;S.keys[+b.dataset.i]=b.dataset.l;save();renderExam()});
-$('#qs').addEventListener('input',e=>{if(e.target.dataset.i!=null){S.texts[+e.target.dataset.i]=e.target.value;save()}});
+$('#qs').addEventListener('input',e=>{const d=e.target.dataset;if(d.i==null)return;if(d.f==='o')S.opts[+d.i][+d.j]=e.target.value;else S.texts[+d.i]=e.target.value;save()});
+
+/* ---------- IA: generar preguntas ---------- */
+const AIKEY='escaner-ia-v1';
+let AI={prov:'gemini',key:'',model:'',models:{}};
+try{const r=JSON.parse(localStorage.getItem(AIKEY));if(r)AI=Object.assign(AI,r)}catch(e){}
+const saveAI=()=>{try{localStorage.setItem(AIKEY,JSON.stringify(AI))}catch(e){}};
+let cands=[];
+function fillModels(){const list=AI.models[AI.prov]||[];const sel=$('#pModel');
+ sel.innerHTML=list.length?list.map(m=>`<option value="${esc(m)}"${m===AI.model?' selected':''}>${esc(m)}</option>`).join(''):`<option value="">${AI.model?esc(AI.model):'Pulsa “Probar llave”'}</option>`;}
+function loadCfg(){$('#pProv').value=AI.prov;$('#pKey').value=AI.key;fillModels();if(!AI.key)$('#cfgBox').open=true;}
+$('#pProv').onchange=e=>{AI.prov=e.target.value;AI.model='';fillModels()};
+function rankGemini(ids){const v=id=>{const m=id.match(/gemini-(\d+(?:\.\d+)?)/);return m?+m[1]:0};
+ return ids.filter(id=>/flash/.test(id)&&!/(image|tts|live|audio|embed|thinking-exp|robotics|computer)/.test(id))
+  .sort((a,b)=>(/preview|exp/.test(a)-/preview|exp/.test(b))||(/lite/.test(a)-/lite/.test(b))||v(b)-v(a));}
+async function listModels(prov,key){
+ if(prov==='gemini'){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(key));const j=await r.json();if(!r.ok)throw new Error(j.error?.message||('Error '+r.status));
+  const ids=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''));return rankGemini(ids).concat(ids.filter(i=>!/flash/.test(i)&&/gemini/.test(i)&&!/(image|tts|live|audio|embed)/.test(i)));}
+ const r=await fetch('https://api.deepseek.com/models',{headers:{Authorization:'Bearer '+key}});const j=await r.json();if(!r.ok)throw new Error(j.error?.message||('Error '+r.status));
+ return (j.data||[]).map(m=>m.id).sort((a,b)=>(/reason|pro/.test(a)-/reason|pro/.test(b)));}
+$('#bTest').onclick=async()=>{const prov=$('#pProv').value,key=$('#pKey').value.trim();if(!key){$('#pMsg').textContent='Pega primero tu llave.';return}
+ $('#pMsg').innerHTML='<span class="spin"></span>Probando…';
+ try{const ms=await listModels(prov,key);if(!ms.length)throw new Error('La llave funciona pero no hay modelos de texto disponibles.');
+  AI.prov=prov;AI.key=key;AI.models[prov]=ms;if(!ms.includes(AI.model))AI.model=ms[0];saveAI();fillModels();$('#pMsg').textContent=`Llave válida. ${ms.length} modelos; se eligió ${AI.model}.`;}
+ catch(err){$('#pMsg').textContent=netMsg(err)}};
+$('#bSaveCfg').onclick=()=>{AI.prov=$('#pProv').value;AI.key=$('#pKey').value.trim();AI.model=$('#pModel').value||AI.model;saveAI();$('#pMsg').textContent='Guardado en este dispositivo.'};
+function netMsg(err){if(!navigator.onLine)return 'Sin conexión a internet. La IA necesita internet.';
+ const m=String(err&&err.message||err);if(/Failed to fetch|NetworkError|Load failed/i.test(m))return 'No se pudo conectar con el proveedor (red o bloqueo del navegador). Intenta de nuevo o cambia de proveedor.';return m;}
+function prompt(n,avoid){const t=$('#aTema').value.trim(),lv=$('#aNivel').value,df=$('#aDif').value,ex=$('#aExtra').value.trim();
+ return `Eres un docente experto. Crea ${n} preguntas de opción múltiple en español sobre el tema: "${t}".
+Nivel educativo: ${lv}. Dificultad: ${df}.${ex?' Instrucciones del docente: '+ex+'.':''}
+Reglas: exactamente 4 opciones por pregunta, solo una correcta, opciones cortas (máximo 12 palabras), plausibles y sin "todas las anteriores" ni "ninguna de las anteriores". Datos verificables y sin ambigüedad.${avoid&&avoid.length?' No repitas estas preguntas: '+avoid.map(a=>'"'+a+'"').join('; ')+'.':''}
+Responde SOLO con JSON con esta forma: {"preguntas":[{"pregunta":"...","opciones":["...","...","...","..."],"correcta":0}]} donde "correcta" es el índice (0 a 3) de la opción correcta.`;}
+async function callAI(text){if(!AI.key)throw new Error('Primero configura tu llave de API (abajo, en “Configurar IA”).');
+ let out='';
+ if(AI.prov==='gemini'){const model=AI.model||'gemini-2.5-flash';
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':AI.key},
+   body:JSON.stringify({contents:[{role:'user',parts:[{text}]}],generationConfig:{responseMimeType:'application/json',temperature:0.8}})});
+  const j=await r.json();if(!r.ok)throw new Error(r.status===429?'Se acabó el límite gratuito por ahora. Espera un minuto o prueba otro modelo.':(j.error?.message||('Error '+r.status)));
+  out=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');}
+ else{const r=await fetch('https://api.deepseek.com/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+AI.key},
+   body:JSON.stringify({model:AI.model||'deepseek-chat',messages:[{role:'system',content:'Respondes solo con JSON válido.'},{role:'user',content:text}],response_format:{type:'json_object'},temperature:0.8})});
+  const j=await r.json();if(!r.ok)throw new Error(r.status===402?'Tu cuenta de DeepSeek no tiene saldo.':(j.error?.message||('Error '+r.status)));
+  out=j.choices?.[0]?.message?.content||'';}
+ return parseQs(out);}
+function parseQs(s){s=String(s).replace(/^```(?:json)?\s*|\s*```$/g,'').trim();let j;
+ try{j=JSON.parse(s)}catch(e){const m=s.match(/\{[\s\S]*\}/);if(!m)throw new Error('La IA no devolvió preguntas válidas. Intenta de nuevo.');j=JSON.parse(m[0])}
+ const arr=Array.isArray(j)?j:(j.preguntas||j.questions||[]);
+ return arr.map(q=>{let ops=(q.opciones||q.options||[]).map(o=>String(o).replace(/^[A-Da-d][\).:-]\s+/,'').trim()).slice(0,4);
+  let c=q.correcta??q.correct;if(typeof c==='string')c=/^[A-Da-d]$/.test(c.trim())?'ABCD'.indexOf(c.trim().toUpperCase()):ops.indexOf(c.trim());
+  if(ops.length!==4||!(c>=0&&c<4)||!String(q.pregunta||q.question||'').trim())return null;
+  const ord=[0,1,2,3].sort(()=>Math.random()-.5);return {t:String(q.pregunta||q.question).trim(),o:ord.map(k=>ops[k]),k:L[ord.indexOf(c)],use:true};}).filter(Boolean);}
+function renderCands(){$('#candBar').hidden=!cands.length;
+ $('#cands').innerHTML=cands.map((c,i)=>`<div class="cand${c.use?'':' off'}"><div class="hd"><label><input type="checkbox" data-c="${i}" data-f="use"${c.use?' checked':''}> Pregunta ${i+1}</label><button data-c="${i}" data-a="regen">Otra pregunta</button></div>
+ <textarea data-c="${i}" data-f="t" aria-label="Texto de la pregunta ${i+1}">${esc(c.t)}</textarea>
+ <div class="ops">${L.map((l,j)=>`<div class="op"><button data-c="${i}" data-a="key" data-l="${l}" class="${c.k===l?'on':''}" aria-label="Marcar ${l} como correcta">${l}</button><input data-c="${i}" data-f="o" data-j="${j}" value="${esc(c.o[j])}" aria-label="Opción ${l}"></div>`).join('')}</div></div>`).join('');}
+$('#bGen').onclick=async()=>{if(!$('#aTema').value.trim()){$('#aMsg').textContent='Escribe un tema.';$('#aTema').focus();return}
+ const n=Math.max(1,Math.min(20,+$('#aCant').value||8));const b=$('#bGen');b.disabled=true;$('#aMsg').innerHTML='<span class="spin"></span>Generando preguntas…';
+ try{const qs=await callAI(prompt(n));if(!qs.length)throw new Error('La IA no devolvió preguntas válidas. Intenta de nuevo.');cands=qs;renderCands();$('#aMsg').textContent=`${qs.length} preguntas listas. Revisa, edita y marca las que quieras.`;}
+ catch(err){$('#aMsg').textContent=netMsg(err);if(!AI.key)$('#cfgBox').open=true}
+ finally{b.disabled=false}};
+$('#cands').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.dataset.c;
+ if(b.dataset.a==='key'){cands[i].k=b.dataset.l;renderCands();return}
+ b.disabled=true;b.innerHTML='<span class="spin"></span>Generando';
+ try{const qs=await callAI(prompt(1,cands.map(c=>c.t)));if(qs[0]){cands[i]=qs[0];}renderCands()}
+ catch(err){$('#aMsg').textContent=netMsg(err);b.disabled=false;b.textContent='Otra pregunta'}});
+$('#cands').addEventListener('input',e=>{const d=e.target.dataset;if(d.c==null)return;const c=cands[+d.c];
+ if(d.f==='use'){c.use=e.target.checked;e.target.closest('.cand').classList.toggle('off',!c.use)}else if(d.f==='o')c.o[+d.j]=e.target.value;else if(d.f==='t')c.t=e.target.value;});
+$('#bAddSel').onclick=()=>{const sel=cands.filter(c=>c.use&&c.t.trim());if(!sel.length){$('#aMsg').textContent='Marca al menos una pregunta.';return}
+ const blank=S.keys.every((k,i)=>!k&&!S.texts[i]&&!(S.opts[i]||[]).some(x=>x));
+ if($('#cReplace').checked||blank){S.keys=[];S.texts=[];S.opts=[];S.resp={};S.q=0}
+ for(const c of sel){S.keys.push(c.k);S.texts.push(c.t.trim());S.opts.push(c.o.map(x=>x.trim()))}
+ if(!S.title&&$('#aTema').value.trim())S.title=$('#aTema').value.trim().slice(0,60);
+ setN(S.keys.length);save();renderExam();renderList();cands=cands.filter(c=>!c.use);renderCands();
+ $('#aMsg').textContent=`${sel.length} preguntas agregadas. El examen tiene ${S.keys.length}.`;};
 
 /* ---------- escanear ---------- */
 const det=new AR.Detector({dictionaryName:'ARUCO_MIP_36h12',maxHammingDistance:4});
@@ -1462,6 +1603,7 @@ const known=n=>S.students.some(s=>s.n===n)||(n>0&&n<=249&&S.extra>0);
 function letterOf(c){const a=Math.atan2(c[1].y-c[0].y,c[1].x-c[0].x)*180/Math.PI;return ['A','D','C','B'][Math.round(((a%360)+360)%360/90)%4];}
 function renderScan(){fit();const r=R(),key=S.keys[S.q],showOk=$('#cShow').checked;
  $('#qLbl').textContent=`Pregunta ${S.q+1}/${S.keys.length}`;$('#qText').textContent=S.texts[S.q]||'';
+ const op=S.opts[S.q]||[];$('#qOps').innerHTML=op.some(x=>x)?L.map((l,j)=>`<div><b>${l}</b>${esc(op[j])}</div>`).join(''):'';
  const list=S.students.length?S.students:[];const done=list.filter(s=>r[s.n]).length;$('#cnt').textContent=`${done} / ${list.length} contestaron`;
  $('#grid').innerHTML=list.map(s=>{const a=r[s.n];let c='';if(a)c=showOk&&key?(a===key?'ok':'bad'):'y';return `<div class="${c}" title="${esc(s.name)}">${s.n}${a&&showOk?`<small>${a}</small>`:''}</div>`}).join('')||'<p class="hint">Primero guarda la lista del grupo.</p>';}
 function process(imgW,imgH,isPhoto){const img=cx.getImageData(0,0,imgW,imgH);let ms=[];try{ms=det.detect(img)}catch(e){}
@@ -1506,15 +1648,23 @@ function renderRes(){const {head,rows}=table();const n=S.keys.length;const avg=r
 $('#bXls').onclick=()=>{const {head,rows}=table();const wb=XLSX.utils.book_new();
  const ws=XLSX.utils.aoa_to_sheet([head,...rows.map(r=>[r.s.n,r.s.name,...r.ans,r.ok,r.cal])]);ws['!cols']=[{wch:5},{wch:32},...S.keys.map(()=>({wch:5})),{wch:9},{wch:12}];
  XLSX.utils.book_append_sheet(wb,ws,'Resultados');
- const per=[['Pregunta','Texto','Correcta','A','B','C','D','Sin respuesta','% aciertos']];
+ const per=[['Pregunta','Texto','Opción A','Opción B','Opción C','Opción D','Correcta','Eligieron A','Eligieron B','Eligieron C','Eligieron D','Sin respuesta','% aciertos']];
  S.keys.forEach((k,i)=>{const r=S.resp[i]||{};const cnt={A:0,B:0,C:0,D:0};let none=0,ok=0;S.students.forEach(s=>{const a=r[s.n];if(a){cnt[a]++;if(a===k)ok++}else none++});
-  per.push([i+1,S.texts[i]||'',k,cnt.A,cnt.B,cnt.C,cnt.D,none,S.students.length?Math.round(ok/S.students.length*100):0])});
- XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(per),'Por pregunta');
+  const o=S.opts[i]||['','','',''];per.push([i+1,S.texts[i]||'',o[0]||'',o[1]||'',o[2]||'',o[3]||'',k,cnt.A,cnt.B,cnt.C,cnt.D,none,S.students.length?Math.round(ok/S.students.length*100):0])});
+ const wp=XLSX.utils.aoa_to_sheet(per);wp['!cols']=[{wch:9},{wch:50},{wch:24},{wch:24},{wch:24},{wch:24},{wch:9}];
+ XLSX.utils.book_append_sheet(wb,wp,'Por pregunta');
  const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
  const name=((S.title||'Examen').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'Examen')+' '+ds+'.xlsx';XLSX.writeFile(wb,name);};
 $('#bReset').onclick=()=>ask('¿Borrar todas las respuestas escaneadas? La lista y la clave se conservan.',()=>{S.resp={};S.q=0;save();renderRes();renderScan()});
 
-fit();renderList();renderExam();
+setN(S.keys.length);renderList();renderExam();loadCfg();
+
+/* ---------- PWA ---------- */
+let installEv=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;$('#bInstall').hidden=false});
+$('#bInstall').onclick=async()=>{if(!installEv)return;installEv.prompt();try{await installEv.userChoice}catch(e){}installEv=null;$('#bInstall').hidden=true};
+addEventListener('appinstalled',()=>{$('#bInstall').hidden=true});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
